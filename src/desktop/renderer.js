@@ -16,6 +16,7 @@ const saveArchive = document.querySelector("#save-archive");
 const cancelArchive = document.querySelector("#cancel-archive");
 let choosingFolder = false;
 let capturing = false;
+let canceling = false;
 
 mode.addEventListener("change", () => {
   const enabled = mode.value === "crawl";
@@ -68,12 +69,14 @@ function closeArchiveOptions() {
   archiveNameError.textContent = "";
   archiveName.removeAttribute("aria-invalid");
   captureButton.hidden = false;
+  captureButton.type = "submit";
   captureButton.disabled = false;
   captureButton.focus();
 }
 
 cancelArchive.addEventListener("click", async () => {
-  if (capturing) return;
+  if (capturing || canceling) return;
+  canceling = true;
   archiveOptions.disabled = true;
   try {
     await window.otter.cancelCapture();
@@ -82,12 +85,14 @@ cancelArchive.addEventListener("click", async () => {
     archiveOptions.disabled = false;
     cancelArchive.focus();
     showToast(`Could not cancel capture: ${error.message}`, { persistent: true, returnFocus: cancelArchive });
+  } finally {
+    canceling = false;
   }
 });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (choosingFolder || capturing) return;
+  if (choosingFolder || capturing || canceling) return;
   if (archiveOptions.hidden) {
     choosingFolder = true;
     captureButton.disabled = true;
@@ -103,6 +108,7 @@ form.addEventListener("submit", async (event) => {
       archiveOptions.hidden = false;
       archiveOptions.disabled = false;
       captureButton.hidden = true;
+      captureButton.type = "button";
       archiveName.focus();
     } catch (error) {
       captureButton.disabled = false;

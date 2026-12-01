@@ -93,6 +93,29 @@ test("repeated form submissions do not start overlapping captures", async () => 
   }
 });
 
+test("capture cannot start while filename entry is being canceled", async () => {
+  let captures = 0;
+  let finishCancel;
+  const dom = createRenderer({
+    cancelCapture: () => new Promise((resolve) => { finishCancel = resolve; }),
+    capture: async () => { captures++; return { name: "archive.wacz", pages: 1 }; }
+  });
+  try {
+    const { document, Event } = dom.window;
+    document.querySelector("#url").value = "https://example.com/";
+    document.querySelector("#capture-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await new Promise(setImmediate);
+    document.querySelector("#cancel-archive").click();
+    document.querySelector("#capture-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    assert.equal(captures, 0);
+    finishCancel();
+    await new Promise(setImmediate);
+    assert.equal(document.activeElement, document.querySelector("#capture-button"));
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("capture displays a persistent progress toast followed by a dismissible success toast", async () => {
   let finish;
   let settings;
